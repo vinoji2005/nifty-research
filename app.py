@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import math
+import sqlite3
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,6 +11,8 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import global_context
 import overview
+import live_orb
+import option_backtest
 
 from research import analyze, demo, parse_csv, IST
 
@@ -17,8 +20,8 @@ PAGE = Path(__file__).with_name("index.html")
 MAX_REQUEST = 20_000_000
 
 
-def yahoo_csv(interval, symbol="NIFTY"):
-    period = "5d" if interval == 1 else "1mo"
+def yahoo_csv(interval, symbol="NIFTY", period=None):
+    period = period or ("5d" if interval == 1 else "1mo")
     ticker = "^NSEI" if symbol == "NIFTY" else symbol + ".NS"
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(ticker, safe='')}?interval={interval}m&range={period}"
     with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=12) as response:
@@ -54,6 +57,13 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/", "/market"):
             page = PAGE if url.path == "/" else PAGE.with_name("market.html")
             self.reply(200, page.read_bytes(), "text/html; charset=utf-8")
+            return
+        if url.path == "/api/live-orb":
+            try:
+                candles = parse_csv(yahoo_csv(5, period="1d"), 5)
+                self.result(200, live_orb.snapshot(candles, datetime.now(IST)))
+            except (OSError, KeyError, IndexError, TypeError, ValueError, sqlite3.Error):
+                self.result(502, {"error": "Live candles or local observation storage unavailable."})
             return
         if url.path == "/api/global":
             self.result(200, global_context.snapshot())
@@ -119,7 +129,14 @@ class Handler(BaseHTTPRequestHandler):
                 groups = parse_csv(content, interval)
             else:
                 raise ValueError("Unknown data source.")
-            self.result(200, dict(analyze(groups, interval, opening, target, stop, cost, holdout, fno_only), source=source, symbol=symbol))
+            report = analyze(groups, interval, opening, target, stop, cost, holdout, fno_only)
+            if data.get("optionsCsv"):
+                if source == "demo":
+                    raise ValueError("Use historical underlying data with actual option quotes.")
+                report["options"] = option_backtest.backtest(
+                    report, data["optionsCsv"], interval, int(data["quantity"]), float(data["fee"]), float(data["slippage"])
+                )
+            self.result(200, dict(report, source=source, symbol=symbol))
         except (ValueError, KeyError, TypeError, OverflowError) as exc:
             self.result(400, {"error": str(exc)})
 

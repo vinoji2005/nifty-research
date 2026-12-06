@@ -80,3 +80,20 @@ Select an NSE stock from Market Overview and follow the stock backtest link, or 
 | Trend pullback | Push outside the range, an inside candle, and a close beyond its high/low in the push direction | Inside candle extreme, 2R target |
 
 The backtest skips entries that gap through their stop or target, enters at the next candle open, charges the configured cost in underlying points, and closes any remaining position at noon. It uses today's eligibility only to gate the selected symbol. It does not simulate historical F&O membership, derivative prices, or option-contract spreads. The shortlist highlights stocks to research; macro news, sector strength and the shortlist do not automatically change strategy rules.
+
+## Market-hours ORB monitor
+
+The NIFTY monitor refreshes roughly every 20 seconds while the research page is open. It displays the latest completed 5-minute candle, its age, missing candles, and the current 09:15–09:30 IST opening-range setup. The latest candle must close through a boundary to confirm a setup. A close back through that boundary invalidates the breakout premise. Missing candles block confirmation. Outside the research window the panel shows No trade.
+
+First observation of each day's 09:25–09:30 IST candle is saved in a local SQLite file. Start the page before 09:30 IST, then compare first arrival and displayed range with a broker reference. First observation includes polling and network delay. A tab opened late will record a late observation. The dashboard uses Yahoo public data and market-hours timeliness requires measurement.
+
+## Historical CE/PE replay
+
+Attach a CSV for the selected underlying alongside historical spot candles:
+
+```csv
+timestamp,expiry,strike,side,bid,ask
+2025-01-06T09:35:00+05:30,2025-01-09,23500,CE,112.5,113.5
+```
+
+Use timezone-aware, minute-aligned snapshots at potential entries and exits. The entry snapshot determines the nearest unexpired expiry and then the strike nearest the underlying entry, with lower strike winning ties. The same contract exits at the option quote timestamp corresponding to the underlying exit candle's close. Buys use ask plus slippage, sells use bid less slippage, and round-trip fees are per trade. Supply the actual quantity in units and appropriate fixed fees for the sample. This approximates fills and uses the underlying strategy to trigger exits. A missing snapshot excludes that trade and reduces coverage. Read the matched count before comparing option net P&L and underlying points. Historical option quote data is supplied by the user.

@@ -9,6 +9,12 @@
 </style>
 <main>
 <header><h1>NIFTY Research</h1><a class="tag" href="/market">Market Overview →</a></header>
+<section aria-label="Live NIFTY opening range">
+<h2>NIFTY ORB monitor</h2>
+<p>09:15–09:30 IST range · Completed Yahoo Finance candles · Refreshes every 20 seconds while open</p>
+<p id="liveStatus" role="status">Checking the feed…</p>
+<p id="liveDetails"></p>
+</section>
 <section aria-label="Research settings">
 <form id="settings">
 <label>Instrument<input name="symbol" maxlength="30" value="NIFTY" placeholder="NIFTY or F&O stock"></label>
@@ -20,9 +26,14 @@
 <label>Stop (pts)<input name="stop" type="number" min=".01" step=".01" value="40" required></label>
 <label>Cost (pts)<input name="cost" type="number" min="0" step=".01" value="2" required></label>
 <label>Holdout (%)<input name="holdout" type="number" min="10" max="70" value="30" required></label>
+<label>Option quote CSV (optional)<input id="optionCsv" type="file" accept=".csv,text/csv"></label>
+<label>Option quantity<input name="quantity" type="number" min="1" step="1" value="1" required></label>
+<label>Option round-trip fee (₹)<input name="fee" type="number" min="0" step=".01" value="0" required></label>
+<label>Option slippage per fill (₹/unit)<input name="slippage" type="number" min="0" step=".01" value="0" required></label>
 <button class="primary">Run research</button>
 </form>
 <p id="status" role="status"></p>
+<p>For the selected underlying only, import timestamp, expiry, strike, side, bid, and ask. Use actual historical quotes. Quantity is in units.</p>
 <p id="fnoRules" hidden>F&amp;O stock research uses cash-market candles, structural stops, and either a 2R target or the opening-range midpoint for failed breakouts.</p>
 </section>
 <section id="replay" hidden>
@@ -41,6 +52,11 @@
 <h2>Strategy comparison</h2><p id="split"></p>
 <div class="controls"><label>Period<select id="period"><option value="test">Holdout</option><option value="train">Development</option></select></label></div>
 <div class="scroll"><table><thead><tr><th>Strategy</th><th>Trades</th><th>Win rate</th><th>Net points</th><th>Points / trade</th><th>Avg win</th><th>Avg loss</th><th>Max drawdown</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<div id="optionResults" hidden>
+<h3>Option contract replay</h3>
+<p>Buys at the ask and exits at the bid, with configured slippage and fees. Compare quote coverage before interpreting the results.</p>
+<div class="scroll"><table><thead><tr><th>Strategy</th><th>Quotes matched / signals</th><th>Win rate</th><th>Net ₹</th><th>₹ / trade</th><th>Max drawdown ₹</th></tr></thead><tbody id="optionMetrics"></tbody></table></div>
+</div>
 </section>
 <section>
 <h2>Options paper journal</h2>
@@ -82,6 +98,31 @@ function metrics() {
     const a=s[period];
     return [s.name,a.count,a.winRate==null?'—':a.winRate+'%',...['net','expectancy','avgWin','avgLoss','drawdown'].map(k=>format(a[k]))];
   }));
+  el('optionResults').hidden=!data.options;
+  if(data.options) rows(el('optionMetrics'),Object.entries(data.options).map(([key,s])=>{
+    const a=s[period];
+    return [data.strategies[key].name,a.count+' / '+a.signals,a.winRate==null?'—':a.winRate+'%',
+      ...['net','expectancy','drawdown'].map(k=>format(a[k]))];
+  }));
+}
+async function refreshOrb(){
+  try {
+    const response=await fetch('/api/live-orb');
+    const d=await response.json();
+    if(!response.ok) throw Error(d.error);
+    el('liveStatus').textContent=d.status+' · '+d.reason;
+    const fmtTime=stamp=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(stamp));
+    const details=['Checked '+fmtTime(d.time)+' IST'];
+    if(d.latest) details.push('Latest candle closed '+d.latest+' IST ('+Math.floor(d.age)+'s ago)');
+    if(d.high!==null) details.push('Range '+format(d.low)+'–'+format(d.high));
+    if(d.missing) details.push(d.missing+' missing completed candles');
+    if(d.trigger!==null) details.push('Trigger '+format(d.trigger)+' · Invalidation on a close back through '+format(d.invalidation));
+    if(d.firstSeen) details.push('09:25 candle first observed '+fmtTime(d.firstSeen)+' IST');
+    el('liveDetails').textContent=details.join(' · ');
+  } catch {
+    el('liveStatus').textContent='No trade · Feed unavailable';
+    el('liveDetails').textContent='';
+  } finally {setTimeout(refreshOrb,20000);}
 }
 function draw() {
   if (!data) return;
@@ -150,6 +191,11 @@ cfg.onsubmit=async event=>{
       if(!f || f.size>19000000) throw Error('Select a CSV under 19 MB.');
       payload.csv=await f.text();
     }
+    const quotes=el('optionCsv').files[0];
+    if(quotes){
+      if(quotes.size+(el('csv').files[0]?.size||0)>18000000) throw Error('Select CSV files totaling under 18 MB.');
+      payload.optionsCsv=await quotes.text();
+    }
     const response=await fetch('/research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const result=await response.json();
     if(!response.ok) throw Error(result.error);
@@ -201,6 +247,6 @@ el('export').onclick=()=>{
 const selected=new URLSearchParams(location.search).get('symbol');
 if(selected) cfg.elements.symbol.value=selected;
 instrumentChanged();
-renderJournal();cfg.requestSubmit();
+renderJournal();cfg.requestSubmit();refreshOrb();
 </script>
 </html>
