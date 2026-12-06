@@ -54,6 +54,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
+        if url.path == "/dashboard.css":
+            self.reply(200, PAGE.with_name("dashboard.css").read_bytes(), "text/css; charset=utf-8")
+            return
         if url.path in ("/", "/market"):
             page = PAGE if url.path == "/" else PAGE.with_name("market.html")
             self.reply(200, page.read_bytes(), "text/html; charset=utf-8")

@@ -3,19 +3,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NIFTY Research</title>
-<style>
-:root{color-scheme:dark;--bg:#10171b;--panel:#162126;--line:#304047;--text:#e9efee;--muted:#a7bbbf;--mint:#74e0bb;--gold:#ffd487}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}main{max-width:1220px;margin:auto;padding:26px 22px 60px}header{border-bottom:1px solid var(--line);margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:15px}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.055em;margin:0 0 16px}h2{font-size:20px;margin:0 0 12px}p{color:var(--muted);margin:8px 0 14px}section{border:1px solid var(--line);background:var(--panel);padding:18px;border-radius:12px;margin-bottom:16px}form,.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}label{display:grid;gap:5px;color:var(--muted);font-size:13px}input,select,button{min-height:38px;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}input[type=number]{width:95px}button{cursor:pointer}button.primary{background:var(--mint);color:#0c2520;font-weight:700;border-color:var(--mint)}button:disabled{opacity:.55}canvas{display:block;width:100%;height:330px;margin:12px 0}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;padding:9px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-size:12px}small,#status{color:var(--gold)}.scroll{overflow:auto}.tag{color:var(--mint);font-weight:650;white-space:nowrap}input[type=range]{accent-color:var(--mint);width:min(35vw,300px)}[hidden]{display:none!important}
-</style>
+<link rel="stylesheet" href="/dashboard.css">
+
+<header>
+<div class="site-bar">
+<a class="brand" href="/">NIFTY Research</a>
+<nav aria-label="Dashboard pages"><a href="/market">Market Overview</a><a href="/" aria-current="page">Backtests &amp; Journal</a></nav>
+</div>
+</header>
 <main>
-<header><h1>NIFTY Research</h1><a class="tag" href="/market">Market Overview →</a></header>
+<h1>Backtests &amp; Journal</h1>
+<aside class="notice" aria-label="Educational use warning"><strong>Educational software · not investment advice.</strong> Everything on this page is computed on your own computer from public data. Patterns and backtests are not recommendations. You are responsible for your own trades.</aside>
 <section aria-label="Live NIFTY opening range">
 <h2>NIFTY ORB monitor</h2>
 <p>09:15–09:30 IST range · Completed Yahoo Finance candles · Refreshes every 20 seconds while open</p>
 <p id="liveStatus" role="status">Checking the feed…</p>
 <p id="liveDetails"></p>
 </section>
-<section aria-label="Research settings">
+<section aria-labelledby="research-settings">
+<h2 id="research-settings">Research settings</h2>
 <form id="settings">
 <label>Instrument<input name="symbol" maxlength="30" value="NIFTY" placeholder="NIFTY or F&O stock"></label>
 <label>Data source<select name="source"><option value="demo">Synthetic demo</option><option value="csv">Historical CSV</option><option value="yahoo">Yahoo Finance • NIFTY 50</option></select></label>
