@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NIFTY Research</title>
+<style>
+:root{color-scheme:dark;--bg:#10171b;--panel:#162126;--line:#304047;--text:#e9efee;--muted:#a7bbbf;--mint:#74e0bb;--gold:#ffd487}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}main{max-width:1220px;margin:auto;padding:26px 22px 60px}header{border-bottom:1px solid var(--line);margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:15px}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.055em;margin:0 0 16px}h2{font-size:20px;margin:0 0 12px}p{color:var(--muted);margin:8px 0 14px}section{border:1px solid var(--line);background:var(--panel);padding:18px;border-radius:12px;margin-bottom:16px}form,.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}label{display:grid;gap:5px;color:var(--muted);font-size:13px}input,select,button{min-height:38px;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}input[type=number]{width:95px}button{cursor:pointer}button.primary{background:var(--mint);color:#0c2520;font-weight:700;border-color:var(--mint)}button:disabled{opacity:.55}canvas{display:block;width:100%;height:330px;margin:12px 0}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;padding:9px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-size:12px}small,#status{color:var(--gold)}.scroll{overflow:auto}.tag{color:var(--mint);font-weight:650;white-space:nowrap}input[type=range]{accent-color:var(--mint);width:min(35vw,300px)}[hidden]{display:none!important}
+</style>
+<main>
+<header><h1>NIFTY Research</h1><a class="tag" href="/market">Market Overview →</a></header>
+<section aria-label="Research settings">
+<form id="settings">
+<label>Instrument<input name="symbol" maxlength="30" value="NIFTY" placeholder="NIFTY or F&O stock"></label>
+<label>Data source<select name="source"><option value="demo">Synthetic demo</option><option value="csv">Historical CSV</option><option value="yahoo">Yahoo Finance • NIFTY 50</option></select></label>
+<label id="csvLabel" hidden>CSV file<input id="csv" type="file" accept=".csv,text/csv"></label>
+<label>Candles<select name="interval"><option>5</option><option>1</option></select></label>
+<label>Opening range (min)<select name="opening"><option selected>15</option><option>5</option><option>30</option></select></label>
+<label>Target (pts)<input name="target" type="number" min=".01" step=".01" value="20" required></label>
+<label>Stop (pts)<input name="stop" type="number" min=".01" step=".01" value="40" required></label>
+<label>Cost (pts)<input name="cost" type="number" min="0" step=".01" value="2" required></label>
+<label>Holdout (%)<input name="holdout" type="number" min="10" max="70" value="30" required></label>
+<button class="primary">Run research</button>
+</form>
+<p id="status" role="status"></p>
+<p id="fnoRules" hidden>F&amp;O stock research uses cash-market candles, structural stops, and either a 2R target or the opening-range midpoint for failed breakouts.</p>
+</section>
+<section id="replay" hidden>
+<h2>Session replay</h2>
+<div class="controls">
+<label>Session<select id="day"></select></label>
+<label>Strategy<select id="strategy"></select></label>
+<label>Candles revealed<input id="shown" type="range" min="1" value="1"></label>
+<button id="step">Next candle</button>
+</div>
+<canvas id="chart" aria-label="Underlying price candles and opening range"></canvas>
+<p id="level"></p>
+<div class="scroll"><table><thead><tr><th>Underlying direction</th><th>Options side</th><th>Entry bar</th><th>Exit bar</th><th>Entry</th><th>Stop</th><th>Target</th><th>Exit</th><th>Outcome</th><th>Net points</th></tr></thead><tbody id="trades"></tbody></table></div>
+</section>
+<section id="results" hidden>
+<h2>Strategy comparison</h2><p id="split"></p>
+<div class="controls"><label>Period<select id="period"><option value="test">Holdout</option><option value="train">Development</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Strategy</th><th>Trades</th><th>Win rate</th><th>Net points</th><th>Points / trade</th><th>Avg win</th><th>Avg loss</th><th>Max drawdown</th></tr></thead><tbody id="metrics"></tbody></table></div>
+</section>
+<section>
+<h2>Options paper journal</h2>
+<p>Enter prices for the actual CE or PE contract. Quantity is in units and costs include entry and exit. Entries stay in this browser.</p>
+<form id="journal">
+<label>Trade date<input name="date" type="date" required></label>
+<label>Contract including expiry<input name="contract" maxlength="100" required></label>
+<label>Type<select name="type"><option>CE</option><option>PE</option></select></label>
+<label>Buy price <span>₹</span><input name="entry" type="number" min="0.01" step=".01" required></label>
+<label>Exit price <span>₹</span><input name="exit" type="number" min="0" step=".01" required></label>
+<label>Quantity<input name="qty" type="number" min="1" max="1000000" required></label>
+<label>Total costs <span>₹</span><input name="cost" type="number" min="0" step=".01" value="0" required></label>
+<button class="primary">Save paper trade</button>
+<button id="export" type="button">Export CSV</button>
+</form>
+<p id="journalSummary" role="status"></p>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Contract</th><th>Type</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Costs ₹</th><th>Net ₹</th></tr></thead><tbody id="journalRows"></tbody></table></div>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const cfg = el('settings');
+const format = n => n == null ? '—' : Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const clock = m => [Math.floor(m/60),m%60].map(n=>String(n).padStart(2,'0')).join(':');
+let data, opening, interval;
+function rows(body, items) {
+  body.replaceChildren(...items.map(values=>{
+    const row=document.createElement('tr');
+    for (const value of values) row.insertCell().textContent=value;
+    return row;
+  }));
+}
+function options(select, items) {
+  select.replaceChildren(...items.map(([value,label])=>new Option(label,value)));
+}
+function metrics() {
+  const period=el('period').value;
+  rows(el('metrics'),Object.values(data.strategies).map(s=>{
+    const a=s[period];
+    return [s.name,a.count,a.winRate==null?'—':a.winRate+'%',...['net','expectancy','avgWin','avgLoss','drawdown'].map(k=>format(a[k]))];
+  }));
+}
+function draw() {
+  if (!data) return;
+  const day=el('day').value;
+  const session=data.days[day];
+  const candles=session.candles.slice(0,Number(el('shown').value));
+  const showRange=candles.at(-1)[0]+interval>=555+opening;
+  const [high,low]=session.range;
+  const cv=el('chart'), w=cv.clientWidth, h=cv.clientHeight, ratio=devicePixelRatio;
+  cv.width=w*ratio;cv.height=h*ratio;
+  const ctx=cv.getContext('2d');ctx.scale(ratio,ratio);
+  const left=16,right=w-72,top=15,bottom=h-28;
+  const min=Math.min(...candles.map(b=>b[3])),max=Math.max(...candles.map(b=>b[2]));
+  const pad=Math.max(1,(max-min)*.06);
+  const y=p=>bottom-(p-min+pad)/(max-min+2*pad)*(bottom-top);
+  const stride=(right-left)/session.candles.length;
+  ctx.font='11px system-ui';ctx.lineWidth=1;
+  for(let j=0;j<=4;j++){
+    const p=min-pad+(max-min+2*pad)*j/4;
+    ctx.strokeStyle='#304047';ctx.beginPath();ctx.moveTo(left,y(p));ctx.lineTo(right,y(p));ctx.stroke();
+    ctx.fillStyle='#a7bbbf';ctx.fillText(format(p),right+6,y(p)+4);
+  }
+  if(showRange){
+    ctx.strokeStyle='#ffd487';ctx.setLineDash([5,4]);
+    for(const p of [high,low]){ctx.beginPath();ctx.moveTo(left,y(p));ctx.lineTo(right,y(p));ctx.stroke();}
+    ctx.setLineDash([]);
+  }
+  candles.forEach(([m,o,hi,lo,c],i)=>{
+    const x=left+(i+.5)*stride, width=Math.max(1,stride*.65);
+    ctx.strokeStyle=ctx.fillStyle=c>=o?'#74e0bb':'#f28c82';
+    ctx.beginPath();ctx.moveTo(x,y(hi));ctx.lineTo(x,y(lo));ctx.stroke();
+    ctx.fillRect(x-width/2,Math.min(y(o),y(c)),width,Math.max(1,Math.abs(y(o)-y(c))));
+    if((m-555)%30===0){ctx.fillStyle='#a7bbbf';ctx.fillText(clock(m),x,h-8);}
+  });
+  const last=candles.at(-1), close=last[4], end=last[0]+interval;
+  const zone=!showRange?'Opening range forming':close>high?'Above range':close<low?'Below range':'Inside range';
+  el('level').textContent=day+' · '+clock(end)+' IST close · '+zone+(showRange?' · Range '+format(low)+'–'+format(high):'');
+  rows(el('trades'),data.strategies[el('strategy').value].trades.filter(t=>t.date===day && t.exitMinute<end)
+    .map(t=>[t.side===1?'Long':'Short',t.side===1?'CE':'PE',clock(t.entryMinute),clock(t.exitMinute),format(t.entry),format(t.stop),format(t.target),format(t.exit),t.reason,format(t.net)]));
+}
+function sessionChanged() {
+  const slider=el('shown');
+  slider.max=data.days[el('day').value].candles.length;
+  slider.value=1;
+  draw();
+}
+function instrumentChanged(){
+  const symbol=cfg.elements.symbol.value.trim().toUpperCase();
+  const equity=Boolean(symbol&&symbol!=='NIFTY');
+  if(equity) cfg.elements.source.value='yahoo';
+  for(const key of ['source','target','stop']) cfg.elements[key].disabled=equity;
+  el('fnoRules').hidden=!equity;
+  el('csvLabel').hidden=cfg.elements.source.value!=='csv';
+}
+cfg.elements.source.onchange=instrumentChanged;
+cfg.elements.symbol.oninput=instrumentChanged;
+cfg.onsubmit=async event=>{
+  event.preventDefault();
+  const button=cfg.querySelector('button');button.disabled=true;
+  el('status').textContent='Loading candles and simulating completed sessions…';
+  try {
+    const payload=Object.fromEntries(new FormData(cfg));
+    for(const key of ['source','target','stop']) payload[key]=cfg.elements[key].value;
+    if(payload.source==='csv'){
+      const f=el('csv').files[0];
+      if(!f || f.size>19000000) throw Error('Select a CSV under 19 MB.');
+      payload.csv=await f.text();
+    }
+    const response=await fetch('/research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const result=await response.json();
+    if(!response.ok) throw Error(result.error);
+    data=result;opening=Number(payload.opening);interval=Number(payload.interval);
+    const dates=Object.keys(result.days).reverse();
+    options(el('day'),dates.map(d=>[d,d]));
+    options(el('strategy'),Object.entries(result.strategies).map(([k,s])=>[k,s.name]));
+    el('replay').hidden=el('results').hidden=false;
+    el('status').textContent=({demo:'Synthetic demo — simulated prices',csv:'Imported CSV',yahoo:'Yahoo Finance — recent '+result.symbol+' underlying candles'})[payload.source]
+      +' · Latest usable session '+dates[0]+' · '+result.skipped+' incomplete sessions skipped';
+    el('split').textContent=result.trainDays+' development sessions · '+result.testDays+' holdout sessions from '+result.firstTest
+      +' · Underlying points after modeled costs';
+    metrics();sessionChanged();
+  } catch(err) {
+    el('status').textContent=err.message;
+    el('replay').hidden=el('results').hidden=true;
+    data=null;
+  } finally {button.disabled=false;}
+};
+el('period').onchange=metrics;
+el('day').onchange=sessionChanged;
+el('strategy').onchange=el('shown').oninput=draw;
+el('step').onclick=()=>{el('shown').stepUp();draw();};
+addEventListener('resize',draw);
+const journalKey='nifty-research-journal-v1';
+let journal=[];
+try{journal=JSON.parse(localStorage.getItem(journalKey)||'[]');}catch{}
+const journalNet=t=>(Number(t.exit)-Number(t.entry))*Number(t.qty)-Number(t.cost);
+function renderJournal() {
+  rows(el('journalRows'),journal.map(t=>[t.date,t.contract,t.type,t.entry,t.exit,t.qty,t.cost,format(journalNet(t))]));
+  el('journalSummary').textContent=journal.length+' paper trades · Net ₹'+format(journal.reduce((sum,t)=>sum+journalNet(t),0));
+}
+el('journal').onsubmit=event=>{
+  event.preventDefault();
+  const next=[...journal,Object.fromEntries(new FormData(event.target))];
+  try {
+    localStorage.setItem(journalKey,JSON.stringify(next));
+    journal=next;event.target.reset();renderJournal();
+  } catch {el('journalSummary').textContent='Browser storage is unavailable. Trade was not saved.';}
+};
+el('export').onclick=()=>{
+  const quote=value=>'"'+String(value).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"';
+  const output=['date,contract,type,entry,exit,quantity,cost,net_inr',...journal.map(t=>
+    [t.date,t.contract,t.type,t.entry,t.exit,t.qty,t.cost,journalNet(t).toFixed(2)].map(quote).join(','))];
+  const url=URL.createObjectURL(new Blob([output.join('\n')],{type:'text/csv'}));
+  const link=document.createElement('a');link.href=url;link.download='nifty-paper-trades.csv';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+const selected=new URLSearchParams(location.search).get('symbol');
+if(selected) cfg.elements.symbol.value=selected;
+instrumentChanged();
+renderJournal();cfg.requestSubmit();
+</script>
+</html>

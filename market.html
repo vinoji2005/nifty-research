@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market Overview · NIFTY Research</title>
+<style>
+:root{color-scheme:dark;--bg:#10171b;--panel:#162126;--line:#304047;--text:#e9efee;--muted:#a7bbbf;--mint:#74e0bb;--gold:#ffd487}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}main{max-width:1220px;margin:auto;padding:26px 22px 60px}header{border-bottom:1px solid var(--line);margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:15px}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.055em;margin:0 0 16px}h2{font-size:20px;margin:0 0 12px}p{color:var(--muted);margin:8px 0 14px}section{border:1px solid var(--line);background:var(--panel);padding:18px;border-radius:12px;margin-bottom:16px}form,.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}label{display:grid;gap:5px;color:var(--muted);font-size:13px}input,select,button{min-height:38px;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}input[type=number]{width:95px}button{cursor:pointer}button.primary{background:var(--mint);color:#0c2520;font-weight:700;border-color:var(--mint)}button:disabled{opacity:.55}canvas{display:block;width:100%;height:330px;margin:12px 0}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;padding:9px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-size:12px}small,#status{color:var(--gold)}.scroll{overflow:auto}.tag{color:var(--mint);font-weight:650;white-space:nowrap}input[type=range]{accent-color:var(--mint);width:min(35vw,300px)}[hidden]{display:none!important}
+
+.grid{display:grid;grid-template-columns:1fr 1.2fr;gap:16px}.grid section{margin:0}.lower{margin-top:16px}
+a{color:var(--mint)}h3{margin:16px 0 6px;font-size:15px}.up{color:var(--mint)}.down{color:#ffaaa5}
+button.symbol{min-height:0;background:none;border:0;color:var(--mint);padding:3px 0;text-decoration:underline}
+#structureChart{height:220px}section>p:empty{display:none}@media(max-width:850px){.grid{grid-template-columns:1fr}}
+</style>
+<main>
+<header><h1>Market Overview</h1><a class="tag" href="/">Backtests &amp; journal →</a></header>
+<div class="controls"><button id="refresh" class="primary">Refresh market snapshot</button><p id="refreshStatus" role="status"></p></div>
+<section class="lower">
+<h2>Research shortlist</h2>
+<p>F&amp;O stocks with at least a 0.5% move in the same direction from both the open and the previous close, and cash turnover at or above the universe median. Ranked by the smaller of those two moves.</p>
+<p id="shortlistStatus" role="status"></p>
+<p id="context"></p>
+<div class="scroll"><table><thead><tr><th>Symbol</th><th>Options watch</th><th>Setup status</th><th>From open %</th><th>From prior close %</th><th>Cash turnover ₹ Cr</th></tr></thead><tbody id="shortlist"></tbody></table></div>
+<p>Click a symbol to check its 5-minute structure and filings. The shortlist ranks spot stocks for review. Option spreads and fills are evaluated separately in paper trading.</p>
+</section>
+<div class="grid lower">
+<section>
+<h2>Crude and global cues</h2>
+<p>Yahoo Finance quotes show the source timestamp and change from its previous close.</p>
+<div class="scroll"><table><thead><tr><th>Market</th><th>Latest</th><th>Change %</th><th>As of IST</th></tr></thead><tbody id="globalQuotes"></tbody></table></div>
+<p>Read Brent together with USD/INR. When both rise, India's rupee cost of imported oil can rise. Higher crude can affect oil producers and fuel-sensitive sectors differently.</p>
+</section>
+<section>
+<h2>Market headlines</h2>
+<p id="newsStatus" role="status"></p>
+<ul id="headlines"></ul>
+<p><a href="https://www.rbi.org.in/Scripts/Annualpolicy.aspx" target="_blank" rel="noopener noreferrer">RBI monetary policy releases</a> · <a href="https://news.google.com/search?q=Nifty%20RBI%20Brent" target="_blank" rel="noopener noreferrer">Open market news search</a></p>
+</section>
+</div>
+<div class="grid lower">
+<section>
+<h2>Sector strength</h2>
+<p id="sectorStatus" role="status"></p>
+<div class="scroll"><table><thead><tr><th>Sector</th><th>Session %</th><th>vs NIFTY (pp)</th><th>Up / Down</th></tr></thead><tbody id="sectors"></tbody></table></div>
+</section>
+<section>
+<h2>F&amp;O movers</h2>
+<p id="moversStatus" role="status">Spot stocks in the NSE F&amp;O universe, ranked by move from the session open.</p>
+<div class="scroll"><table><thead><tr><th>Symbol</th><th>Last ₹</th><th>From open %</th><th>From prior close %</th></tr></thead><tbody id="movers"></tbody></table></div>
+</section>
+</div>
+<div class="grid lower">
+<section>
+<h2>Market structure</h2>
+<p>Completed 5-minute candles. A swing needs two candles on each side. A break requires a close beyond the confirmed swing.</p>
+<p id="structureStatus" role="status"></p>
+<canvas id="structureChart" aria-label="Session candles and confirmed swing levels" hidden></canvas>
+<div class="scroll"><table><thead><tr><th>Close (IST)</th><th>Structure event</th><th>Level</th><th>Close</th></tr></thead><tbody id="events"></tbody></table></div>
+</section>
+<section>
+<h2>Company research</h2>
+<form id="lookup">
+<label>NSE equity symbol<input id="symbol" required maxlength="30" placeholder="e.g. RELIANCE"></label>
+<button class="primary">Research stock</button>
+<button id="indexStructure" type="button">Show NIFTY structure</button>
+</form>
+<h3 id="companyName" hidden></h3>
+<p><a id="stockBacktest" hidden>Run F&amp;O stock backtest →</a></p>
+<p id="companyPrice" role="status"></p>
+<p id="filingStatus" role="status"></p>
+<div class="scroll"><table><thead><tr><th>Period end</th><th>Basis</th><th>Income ₹ Cr</th><th>Profit ₹ Cr</th><th>EPS ₹</th></tr></thead><tbody id="filings"></tbody></table></div>
+</section>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const fmt=n=>n==null?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const clock=ts=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(ts*1000);
+function rows(id, items) {
+  el(id).replaceChildren(...items.map(values=>{
+    const row=document.createElement('tr');
+    for (const value of values) {
+      const cell=row.insertCell();
+      if(value instanceof Node) cell.append(value); else cell.textContent=value;
+    }
+    return row;
+  }));
+}
+function signed(value) {
+  const span=document.createElement('span');
+  span.textContent=value==null?'—':(value>0?'+':'')+fmt(value);
+  if(value) span.className=value>0?'up':'down';
+  return span;
+}
+async function api(path) {
+  const response=await fetch(path);
+  const body=await response.json();
+  if(!response.ok) throw Error(body.error || 'Request failed.');
+  return body;
+}
+let current='NIFTY', chartData, structureRequest=0, companyRequest=0;
+function renderSectors(part) {
+  const d=part.data;
+  el('sectorStatus').textContent=d
+    ? 'NSE snapshot · NIFTY 50 '+fmt(d.nifty)+'% · '+(d.asOf||'source timestamp unavailable')
+    : 'NSE sector snapshot unavailable. Try refreshing.';
+  const leaders=(d?.rows||[]).filter(r=>r.relative>0).slice(0,2);
+  const laggards=(d?.rows||[]).filter(r=>r.relative<0).slice(-2).reverse();
+  const context=[leaders.length?'Leading sectors · '+leaders.map(r=>r.name).join(', '):'',
+                 laggards.length?'Lagging sectors · '+laggards.map(r=>r.name).join(', '):''];
+  el('context').textContent=context.filter(Boolean).join(' | ');
+  rows('sectors',(d?.rows||[]).map(r=>[r.name,signed(r.move),signed(r.relative),fmt(r.advances)+' / '+fmt(r.declines)]));
+}
+function renderMovers(part) {
+  const d=part.data;
+  el('moversStatus').textContent=d
+    ? 'NSE spot quotes · '+d.count+' eligible stocks ranked from open · '+(d.asOf||'source timestamp unavailable')
+    : 'NSE F&O stock snapshot unavailable. Try refreshing.';
+  rows('movers',(d?.rows||[]).map(r=>[symbolButton(r),fmt(r.last),signed(r.fromOpen),signed(r.fromClose)]));
+  const list=d?.shortlist;
+  el('shortlistStatus').textContent=!list?'Waiting for a usable NSE F&O snapshot.'
+    :list.reason||('NSE snapshot · '+(list.asOf||'source timestamp unavailable')+' · Median turnover ₹'+fmt(list.turnoverFloor)+' Cr'
+      +(list.rows.length?'':' · No stocks met the screen.'));
+  rows('shortlist',(list?.rows||[]).map(r=>[symbolButton(r),r.bias==='Strength'?'CE watch':'PE watch','Await setup',signed(r.fromOpen),signed(r.fromClose),fmt(r.turnover/1e7)]));
+}
+function symbolButton(row){
+  const button=document.createElement('button');
+  button.type='button';button.className='symbol';button.textContent=row.symbol;button.title=row.name;
+  button.onclick=()=>{
+    el('symbol').value=row.symbol;
+    lookup(row.symbol);
+    el('structureStatus').scrollIntoView({block:'center'});
+  };
+  return button;
+}
+function draw() {
+  const cv=el('structureChart');
+  cv.hidden=!chartData;
+  if(!chartData) return;
+  const d=chartData, bars=d.candles, w=cv.clientWidth, h=cv.clientHeight, scale=devicePixelRatio;
+  cv.width=w*scale;cv.height=h*scale;
+  const ctx=cv.getContext('2d');ctx.scale(scale,scale);ctx.font='11px system-ui';
+  const floor=Math.min(...bars.map(b=>b[3])), ceil=Math.max(...bars.map(b=>b[2]));
+  const pad=Math.max(0.05,(ceil-floor)*.09), stride=(w-70)/bars.length;
+  const y=p=>h-24-(p-floor+pad)/(ceil-floor+2*pad)*(h-35);
+  for(let i=0;i<=4;i++){
+    const p=floor-pad+(ceil-floor+2*pad)*i/4;
+    ctx.strokeStyle='#304047';ctx.beginPath();ctx.moveTo(0,y(p));ctx.lineTo(w-67,y(p));ctx.stroke();
+    ctx.fillStyle='#a7bbbf';ctx.fillText(fmt(p),w-64,y(p)+3);
+  }
+  bars.forEach(([stamp,o,hi,lo,c], i)=>{
+    const x=(i+.5)*stride, width=Math.max(1,stride*.65);
+    ctx.fillStyle=ctx.strokeStyle=c>=o?'#74e0bb':'#ffaaa5';
+    ctx.beginPath();ctx.moveTo(x,y(hi));ctx.lineTo(x,y(lo));ctx.stroke();
+    ctx.fillRect(x-width/2,Math.min(y(o),y(c)),width,Math.max(1,Math.abs(y(c)-y(o))));
+    if(i%Math.max(1,Math.ceil(bars.length/5))===0){ctx.fillStyle='#a7bbbf';ctx.fillText(clock(stamp),x,h-6);}
+  });
+  ctx.strokeStyle='#ffd487';ctx.setLineDash([4,4]);
+  for(const pivot of [d.high,d.low]){
+    if(!pivot) continue;
+    ctx.beginPath();ctx.moveTo(0,y(pivot.level));ctx.lineTo(w-67,y(pivot.level));ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+function showStructure(part,symbol) {
+  chartData=part.data;
+  const d=chartData;
+  el('structureStatus').textContent=d
+    ? symbol+' · '+d.session+' · '+clock(d.asOf)+' IST close · Swing high '+fmt(d.high?.level)+' · Swing low '+fmt(d.low?.level)
+    : symbol+' · Yahoo Finance candles unavailable.';
+  rows('events',(d?.events||[]).map(e=>[clock(e.time+300),e.side,fmt(e.level),fmt(e.close)]));draw();
+}
+async function loadStructure(symbol){
+  current=symbol;
+  const request=++structureRequest;
+  el('structureStatus').textContent='Loading '+symbol+' candles…';
+  chartData=null;draw();rows('events',[]);
+  try{
+    const d=await api('/api/structure?symbol='+encodeURIComponent(symbol));
+    if(request===structureRequest)showStructure(d.structure,symbol);
+  }catch{if(request===structureRequest)showStructure({},symbol);}
+}
+const asIst=ts=>new Intl.DateTimeFormat('en-IN',{
+  timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+}).format(ts*1000);
+async function refreshGlobal(){
+  el('newsStatus').textContent='Loading headlines…';
+  try {
+    const data=await api('/api/global');
+    rows('globalQuotes',data.quotes.map(q=>[q.name,q.data?fmt(q.data.last)+' '+q.unit:'Unavailable',
+      signed(q.data?.change),q.data?asIst(q.data.asOf):'—']));
+    const items=data.news.data||[];
+    el('newsStatus').textContent=items.length?'Google News RSS · Open the source to verify details.':'Headlines unavailable from the feed.';
+    el('headlines').replaceChildren(...items.map(item=>{
+      const li=document.createElement('li'), link=document.createElement('a');
+      link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.title;
+      li.append(link,document.createTextNode(' · '+asIst(item.asOf)+' IST'));return li;
+    }));
+  } catch {
+    el('newsStatus').textContent='Global snapshot unavailable.';
+    rows('globalQuotes',[]);el('headlines').replaceChildren();
+  }
+}
+async function refresh(){
+  const request=++structureRequest, symbol=current;
+  el('refresh').disabled=true;
+  const global=refreshGlobal();
+  el('refreshStatus').textContent='Fetching source snapshots…';
+  try{
+    const d=await api('/api/market?symbol='+encodeURIComponent(symbol));
+    renderSectors(d.sectors);renderMovers(d.movers);
+    if(request===structureRequest)showStructure(d.structure,symbol);
+    el('refreshStatus').textContent='Fetched at '+clock(Date.now()/1000)+' IST · Source timestamps shown where available.';
+  }catch{
+    el('refreshStatus').textContent='Snapshot request failed. The displayed results may be stale.';
+  }finally{await global;el('refresh').disabled=false;}
+}
+async function lookup(symbol){
+  const request=++companyRequest;
+  const backtest=el('stockBacktest');
+  backtest.href='/?symbol='+encodeURIComponent(symbol);
+  backtest.hidden=false;
+  el('companyName').hidden=false;el('companyName').textContent=symbol;
+  el('companyPrice').textContent='Loading company data…';
+  el('filingStatus').textContent='';rows('filings',[]);
+  const structure=loadStructure(symbol);
+  try{
+    const d=await api('/api/company?symbol='+encodeURIComponent(symbol));
+    if(request!==companyRequest)return;
+    const p=d.price.data, f=d.filings.data;
+    if(p)el('companyName').textContent=p.name+' · '+symbol;
+    el('companyPrice').textContent=p?'Yahoo Finance · '+p.date+' close ₹'+fmt(p.close)+' · 20-session '+fmt(p.return20)+'% · 60-session '+fmt(p.return60)+'% · SMA50 ₹'+fmt(p.sma50):'Yahoo Finance daily history unavailable.';
+    el('filingStatus').textContent=f?'NSE reported results · Consolidated figures preferred when available.':'NSE quarterly filings unavailable.';
+    rows('filings',(f||[]).map(q=>{
+      const date=document.createElement(q.url?'a':'span');
+      date.textContent=q.date;
+      if(q.url){date.href=q.url;date.target='_blank';date.rel='noopener noreferrer';}
+      return [date,q.basis,fmt(q.income),fmt(q.profit),fmt(q.eps)];
+    }));
+  }catch(e){if(request===companyRequest)el('companyPrice').textContent=e.message;}
+  await structure;
+}
+el('lookup').onsubmit=e=>{e.preventDefault();lookup(el('symbol').value.trim().toUpperCase());};
+el('indexStructure').onclick=()=>loadStructure('NIFTY');
+el('refresh').onclick=refresh;
+addEventListener('resize',draw);
+refresh();
+</script>
+</html>
