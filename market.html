@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/dashboard.css">
 <style>
 .grid{display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr);gap:16px}.grid section{margin:0}.lower{margin-top:16px}
-a{color:var(--mint)}h3{margin:16px 0 6px;font-size:15px}.up{color:var(--mint)}.down{color:#ffaaa5}
+a{color:var(--mint)}h3{margin:16px 0 6px;font-size:15px}.up{color:var(--mint)}.down{color:var(--loss)}
 button.symbol{min-height:0;background:none;border:0;color:var(--mint);padding:3px 0;text-decoration:underline}
 #structureChart{height:220px}section>p:empty{display:none}@media(max-width:850px){.grid{grid-template-columns:1fr}}
 </style>
@@ -17,11 +17,17 @@ button.symbol{min-height:0;background:none;border:0;color:var(--mint);padding:3p
 </div>
 </header>
 <main>
+<div class="page-intro">
+<div>
 <h1>Market Overview</h1>
+<p>See where participation is strongest across NSE F&amp;O stocks.</p>
+</div>
+<div class="controls snapshot-action"><button id="refresh" class="primary">Refresh market snapshot</button><p id="refreshStatus" role="status"></p></div>
+</div>
 <aside class="notice" aria-label="Educational use warning"><strong>Educational software · not investment advice.</strong> Everything on this page is computed on your own computer from public data. Patterns and backtests are not recommendations. You are responsible for your own trades.</aside>
-<div class="controls"><button id="refresh" class="primary">Refresh market snapshot</button><p id="refreshStatus" role="status"></p></div>
+
 <div class="market-visuals lower">
-<section>
+<section class="breadth-panel">
 <h2>F&amp;O breadth</h2>
 <p id="breadthSummary" role="status">Waiting for NSE data…</p>
 <div class="histogram" id="breadthBars" role="img" aria-label="Distribution of F&O stock moves from the open"></div>
@@ -45,6 +51,28 @@ button.symbol{min-height:0;background:none;border:0;color:var(--mint);padding:3p
 <div class="scroll"><table><thead><tr><th>Symbol</th><th>Options watch</th><th>Setup status</th><th>From open %</th><th>From prior close %</th><th>Cash turnover ₹ Cr</th></tr></thead><tbody id="shortlist"></tbody></table></div>
 <p>Click a symbol to check its 5-minute structure and filings. The shortlist ranks spot stocks for review. Option spreads and fills are evaluated separately in paper trading.</p>
 </section>
+<div class="grid lower chart-and-company">
+<section>
+<h2>Market structure</h2>
+<p>Completed 5-minute candles. A swing needs two candles on each side. A break requires a close beyond the confirmed swing.</p>
+<p id="structureStatus" role="status"></p>
+<canvas id="structureChart" aria-label="Session candles and confirmed swing levels" hidden></canvas>
+<div class="scroll"><table><thead><tr><th>Close (IST)</th><th>Structure event</th><th>Level</th><th>Close</th></tr></thead><tbody id="events"></tbody></table></div>
+</section>
+<section>
+<h2>Company research</h2>
+<form id="lookup">
+<label>NSE equity symbol<input id="symbol" required maxlength="30" placeholder="e.g. RELIANCE"></label>
+<button class="primary">Research stock</button>
+<button id="indexStructure" type="button">Show NIFTY structure</button>
+</form>
+<h3 id="companyName" hidden></h3>
+<p><a id="stockBacktest" hidden>Run F&amp;O stock backtest →</a></p>
+<p id="companyPrice" role="status"></p>
+<p id="filingStatus" role="status"></p>
+<div class="scroll"><table><thead><tr><th>Period end</th><th>Basis</th><th>Income ₹ Cr</th><th>Profit ₹ Cr</th><th>EPS ₹</th></tr></thead><tbody id="filings"></tbody></table></div>
+</section>
+</div>
 <div class="grid lower">
 <section>
 <h2>Crude and global cues</h2>
@@ -69,28 +97,6 @@ button.symbol{min-height:0;background:none;border:0;color:var(--mint);padding:3p
 <h2>F&amp;O movers</h2>
 <p id="moversStatus" role="status">Spot stocks in the NSE F&amp;O universe, ranked by move from the session open.</p>
 <div class="scroll"><table><thead><tr><th>Symbol</th><th>Last ₹</th><th>From open %</th><th>From prior close %</th></tr></thead><tbody id="movers"></tbody></table></div>
-</section>
-</div>
-<div class="grid lower">
-<section>
-<h2>Market structure</h2>
-<p>Completed 5-minute candles. A swing needs two candles on each side. A break requires a close beyond the confirmed swing.</p>
-<p id="structureStatus" role="status"></p>
-<canvas id="structureChart" aria-label="Session candles and confirmed swing levels" hidden></canvas>
-<div class="scroll"><table><thead><tr><th>Close (IST)</th><th>Structure event</th><th>Level</th><th>Close</th></tr></thead><tbody id="events"></tbody></table></div>
-</section>
-<section>
-<h2>Company research</h2>
-<form id="lookup">
-<label>NSE equity symbol<input id="symbol" required maxlength="30" placeholder="e.g. RELIANCE"></label>
-<button class="primary">Research stock</button>
-<button id="indexStructure" type="button">Show NIFTY structure</button>
-</form>
-<h3 id="companyName" hidden></h3>
-<p><a id="stockBacktest" hidden>Run F&amp;O stock backtest →</a></p>
-<p id="companyPrice" role="status"></p>
-<p id="filingStatus" role="status"></p>
-<div class="scroll"><table><thead><tr><th>Period end</th><th>Basis</th><th>Income ₹ Cr</th><th>Profit ₹ Cr</th><th>EPS ₹</th></tr></thead><tbody id="filings"></tbody></table></div>
 </section>
 </div>
 </main>
