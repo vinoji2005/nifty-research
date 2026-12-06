@@ -20,6 +20,23 @@ button.symbol{min-height:0;background:none;border:0;color:var(--mint);padding:3p
 <h1>Market Overview</h1>
 <aside class="notice" aria-label="Educational use warning"><strong>Educational software · not investment advice.</strong> Everything on this page is computed on your own computer from public data. Patterns and backtests are not recommendations. You are responsible for your own trades.</aside>
 <div class="controls"><button id="refresh" class="primary">Refresh market snapshot</button><p id="refreshStatus" role="status"></p></div>
+<div class="market-visuals lower">
+<section>
+<h2>F&amp;O breadth</h2>
+<p id="breadthSummary" role="status">Waiting for NSE data…</p>
+<div class="histogram" id="breadthBars" role="img" aria-label="Distribution of F&O stock moves from the open"></div>
+<p>Move from open (%) · Each column counts stocks in a one-point band, with larger moves grouped at the ends.</p>
+</section>
+<section>
+<h2>Sectors vs NIFTY</h2>
+<div id="sectorBars" class="bar-list"></div>
+</section>
+<section>
+<h2>Top stock movers</h2>
+<div id="moverBars" class="bar-list"></div>
+<p>From session open · Select a stock to see its candle chart and filings.</p>
+</section>
+</div>
 <section class="lower">
 <h2>Research shortlist</h2>
 <p>F&amp;O stocks with at least a 0.5% move in the same direction from both the open and the previous close, and cash turnover at or above the universe median. Ranked by the smaller of those two moves.</p>
@@ -104,6 +121,42 @@ async function api(path) {
   return body;
 }
 let current='NIFTY', chartData, structureRequest=0, companyRequest=0;
+function barList(id, items, unit, clickable=false) {
+  const scale=Math.max(0.01,...items.map(item=>Math.abs(item.value)));
+  el(id).replaceChildren(...items.map(item=>{
+    const row=document.createElement('div');
+    row.className='market-bar';
+    const label=clickable?symbolButton(item):document.createElement('span');
+    if(!clickable) label.textContent=item.name;
+    const meter=document.createElement('meter');
+    meter.min=0;meter.max=scale;meter.value=Math.abs(item.value);
+    meter.className=item.value<0?'negative':'positive';
+    meter.setAttribute('aria-label',item.name+' '+fmt(item.value)+unit);
+    const value=signed(item.value);
+    value.append(document.createTextNode(unit));
+    row.append(label,meter,value);
+    return row;
+  }));
+}
+function updateBreadth(d) {
+  const b=d?.breadth;
+  el('breadthSummary').textContent=b?b.up+' up · '+b.down+' down · '+b.flat+' flat':'NSE breadth unavailable.';
+  const buckets=b?.distribution||[];
+  const max=Math.max(1,...buckets);
+  const labels=['≤−3.5','−3','−2','−1','0','+1','+2','+3','≥+3.5'];
+  el('breadthBars').setAttribute('aria-label','Stock moves from open: '+buckets.map((n,i)=>labels[i]+' percent band: '+n+' stocks').join(', '));
+  el('breadthBars').replaceChildren(...buckets.map((n,i)=>{
+    const col=document.createElement('div');
+    col.className='histogram-column';
+    const meter=document.createElement('meter');
+    meter.max=max;meter.value=n;
+    meter.className=i<4?'negative':i>4?'positive':'neutral';
+    meter.setAttribute('aria-label',labels[i]+' percent band: '+n+' stocks');
+    const label=document.createElement('span');label.textContent=labels[i];
+    col.append(meter,label);
+    return col;
+  }));
+}
 function renderSectors(part) {
   const d=part.data;
   el('sectorStatus').textContent=d
@@ -114,6 +167,7 @@ function renderSectors(part) {
   const context=[leaders.length?'Leading sectors · '+leaders.map(r=>r.name).join(', '):'',
                  laggards.length?'Lagging sectors · '+laggards.map(r=>r.name).join(', '):''];
   el('context').textContent=context.filter(Boolean).join(' | ');
+  barList('sectorBars',[...leaders,...laggards].map(r=>({name:r.name,value:r.relative})), ' pp');
   rows('sectors',(d?.rows||[]).map(r=>[r.name,signed(r.move),signed(r.relative),fmt(r.advances)+' / '+fmt(r.declines)]));
 }
 function renderMovers(part) {
@@ -121,6 +175,10 @@ function renderMovers(part) {
   el('moversStatus').textContent=d
     ? 'NSE spot quotes · '+d.count+' eligible stocks ranked from open · '+(d.asOf||'source timestamp unavailable')
     : 'NSE F&O stock snapshot unavailable. Try refreshing.';
+  updateBreadth(d);
+  const movers=d?.rows||[];
+  const extremes=[...movers.filter(r=>r.fromOpen>0).slice(0,3),...movers.filter(r=>r.fromOpen<0).slice(0,3)];
+  barList('moverBars',extremes.map(r=>({...r,value:r.fromOpen})), '%', true);
   rows('movers',(d?.rows||[]).map(r=>[symbolButton(r),fmt(r.last),signed(r.fromOpen),signed(r.fromClose)]));
   const list=d?.shortlist;
   el('shortlistStatus').textContent=!list?'Waiting for a usable NSE F&O snapshot.'

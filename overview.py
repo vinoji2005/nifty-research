@@ -116,7 +116,13 @@ def movers():
     positives = sorted((r for r in rows if r["fromOpen"] > 0), key=lambda r: -r["fromOpen"])
     negatives = sorted((r for r in rows if r["fromOpen"] < 0), key=lambda r: r["fromOpen"])
     as_of = data.get("timestamp")
+    distribution = [0] * 9
+    for row in rows:
+        bucket = min(8, max(0, math.floor(row["fromOpen"] + 4.5)))
+        distribution[bucket] += 1
     return {"asOf": as_of, "count": len(rows), "rows": positives[:10] + negatives[:10],
+            "breadth": {"up": len(positives), "down": len(negatives),
+                        "flat": len(rows) - len(positives) - len(negatives), "distribution": distribution},
             "shortlist": research_shortlist(rows, as_of)}
 
 
