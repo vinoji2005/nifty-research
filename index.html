@@ -22,6 +22,7 @@
 <section aria-label="Live NIFTY opening range">
 <h2>NIFTY ORB monitor</h2>
 <p>09:15–09:30 IST range · Completed Yahoo Finance candles · Refreshes every 20 seconds while open</p>
+<p id="spotQuote" role="status">Checking NSE spot snapshot…</p>
 <p id="liveStatus" role="status">Checking the feed…</p>
 <p id="liveDetails"></p>
 </section>
@@ -115,6 +116,21 @@ function metrics() {
     return [data.strategies[key].name,a.count+' / '+a.signals,a.winRate==null?'—':a.winRate+'%',
       ...['net','expectancy','drawdown'].map(k=>format(a[k]))];
   }));
+}
+async function refreshQuote() {
+  const field=el('spotQuote');
+  try {
+    const response=await fetch('/api/nifty-quote');
+    if(!response.ok) throw Error('NSE unavailable');
+    const quote=(await response.json()).quote?.data;
+    if(quote?.last==null || !quote.asOf) throw Error('NSE quote missing');
+    const change=quote.change==null?'':' · '+(quote.change>0?'+':'')+format(quote.change)+'%';
+    field.textContent='NIFTY 50 spot '+format(quote.last)+change+' · NSE snapshot '+quote.asOf+' IST';
+  } catch {
+    field.textContent='NSE spot snapshot unavailable';
+  } finally {
+    setTimeout(refreshQuote,20000);
+  }
 }
 async function refreshOrb(){
   try {
@@ -258,6 +274,6 @@ el('export').onclick=()=>{
 const selected=new URLSearchParams(location.search).get('symbol');
 if(selected) cfg.elements.symbol.value=selected;
 instrumentChanged();
-renderJournal();cfg.requestSubmit();refreshOrb();
+renderJournal();cfg.requestSubmit();refreshOrb();refreshQuote();
 </script>
 </html>

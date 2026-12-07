@@ -49,6 +49,13 @@ def change(current, reference):
     return round((current / reference - 1) * 100, 2) if current is not None and reference else None
 
 
+def nifty_quote():
+    data = fetch(NSE + "/allIndices", ttl=15)
+    row = next((row for row in data["data"] if row.get("index") == "NIFTY 50"), {})
+    return {"last": num(row.get("last")), "change": num(row.get("percentChange")),
+            "asOf": row.get("timestamp") or data.get("timestamp")}
+
+
 def sectors():
     data = fetch(NSE + "/allIndices")
     by_name = {r["index"].upper(): r for r in data["data"]}

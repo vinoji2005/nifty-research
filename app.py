@@ -61,6 +61,9 @@ class Handler(BaseHTTPRequestHandler):
             page = PAGE if url.path == "/" else PAGE.with_name("market.html")
             self.reply(200, page.read_bytes(), "text/html; charset=utf-8")
             return
+        if url.path == "/api/nifty-quote":
+            self.result(200, overview.collect({"quote": overview.nifty_quote}))
+            return
         if url.path == "/api/live-orb":
             try:
                 candles = parse_csv(yahoo_csv(5, period="1d"), 5)
