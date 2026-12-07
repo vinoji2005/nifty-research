@@ -19,15 +19,29 @@
 </div>
 </div>
 <aside class="notice" aria-label="Educational use warning"><strong>Educational software · not investment advice.</strong> Everything on this page is computed on your own computer from public data. Patterns and backtests are not recommendations. You are responsible for your own trades.</aside>
-<section aria-label="Live NIFTY opening range">
-<h2>NIFTY ORB monitor</h2>
-<p>09:15–09:30 IST range · Completed Yahoo Finance candles · Refreshes every 20 seconds while open</p>
-<p id="spotQuote" role="status">Checking NSE spot snapshot…</p>
+<section aria-labelledby="nifty-signal">
+<h2 id="nifty-signal">NIFTY CE / PE signal</h2>
+<p>Opening range 09:15–09:30 IST · Signals checked until 13:30 IST using completed 5-minute Yahoo Finance candles</p>
+<p id="spotQuote" role="status">Checking NIFTY spot…</p>
 <p id="liveStatus" role="status">Checking the feed…</p>
+<div class="orb-sides">
+  <div class="orb-side" id="ceCard">
+    <h3>CE · Call</h3>
+    <strong id="ceState">Checking</strong>
+    <p id="ceRule">Watch for a 5-minute close across the opening high.</p>
+  </div>
+  <div class="orb-side" id="peCard">
+    <h3>PE · Put</h3>
+    <strong id="peState">Checking</strong>
+    <p id="peRule">Watch for a 5-minute close across the opening low.</p>
+  </div>
+</div>
 <p id="liveDetails"></p>
+<p><a href="https://groww.in/options/nifty" target="_blank" rel="noopener noreferrer">Check strikes, expiries and premiums on Groww</a></p>
 </section>
 <section aria-labelledby="research-settings">
-<h2 id="research-settings">Research settings</h2>
+<h2 id="research-settings">Historical backtest settings</h2>
+<p>Replay completed sessions below. See the <a href="/market#live-tape">live F&amp;O chart in Market Overview</a> for the current session.</p>
 <form id="settings">
 <label>Instrument<input name="symbol" maxlength="30" value="NIFTY" placeholder="NIFTY or F&O stock"></label>
 <label>Data source<select name="source"><option value="demo">Synthetic demo</option><option value="csv">Historical CSV</option><option value="yahoo">Yahoo Finance • NIFTY 50</option></select></label>
@@ -146,12 +160,30 @@ function renderQuote(field,failed) {
     +(failed?' · Last known quote (refresh failed)':age>90?' · Delayed or previous session':'');
 
 }
+function renderOrbSides([, ce, pe], high, low) {
+  const levels = [
+    { side: 'ce', state: ce, level: high, direction: 'above', boundary: 'opening high' },
+    { side: 'pe', state: pe, level: low, direction: 'below', boundary: 'opening low' },
+  ];
+  for (const { side, state, level, direction, boundary } of levels) {
+    el(side+'Card').dataset.state=state.toLowerCase();
+    el(side+'State').textContent=state;
+    el(side+'Rule').textContent='5-minute Nifty close '+direction+' '+(level==null ? 'the '+boundary : format(level));
+  }
+}
 async function refreshOrb(){
   try {
     const response=await fetch('/api/live-orb');
     const d=await response.json();
     if(!response.ok) throw Error(d.error);
-    el('liveStatus').textContent=d.status+' · '+d.reason;
+    const tone = {
+      'CE watch': ['Waiting for breakout', 'Watching', 'Waiting'],
+      'PE watch': ['Waiting for breakdown', 'Waiting', 'Watching'],
+      'Setup confirmed · CE': ['CE breakout confirmed', 'Confirmed', 'Waiting'],
+      'Setup confirmed · PE': ['PE breakdown confirmed', 'Waiting', 'Confirmed'],
+    }[d.status] ?? ['No active signal', 'No signal', 'No signal'];
+    renderOrbSides(tone, d.high, d.low);
+    el('liveStatus').textContent=tone[0]+' · '+d.reason;
     const fmtTime=stamp=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(stamp));
     const details=['Checked '+fmtTime(d.time)+' IST'];
     if(d.latest) details.push('Latest candle closed '+d.latest+' IST ('+Math.floor(d.age)+'s ago)');
@@ -161,7 +193,8 @@ async function refreshOrb(){
     if(d.firstSeen) details.push('09:25 candle first observed '+fmtTime(d.firstSeen)+' IST');
     el('liveDetails').textContent=details.join(' · ');
   } catch {
-    el('liveStatus').textContent='No trade · Feed unavailable';
+    renderOrbSides(['No active signal', 'Unavailable', 'Unavailable'], null, null);
+    el('liveStatus').textContent='No active signal · Feed unavailable';
     el('liveDetails').textContent='';
   } finally {setTimeout(refreshOrb,20000);}
 }

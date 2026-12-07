@@ -5,6 +5,7 @@ from pathlib import Path
 from research import minute
 
 LOG = Path(__file__).with_name(".orb-observations.sqlite3")
+SIGNAL_CUTOFF = 13 * 60 + 30  # IST, exclusive
 
 
 def snapshot(groups, now, log=LOG):
@@ -13,7 +14,7 @@ def snapshot(groups, now, log=LOG):
     last = max(bars, default=None)
     age = (now.timestamp() - now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
            - (last + 5) * 60) if last is not None else None
-    expected = range(555, min(720, m) - 4, 5)
+    expected = range(555, min(SIGNAL_CUTOFF, m) - 4, 5)
     missing = [n for n in expected if n not in bars]
     first_seen = None
     if 565 in bars:
@@ -27,7 +28,7 @@ def snapshot(groups, now, log=LOG):
     if all(n in bars for n in (555, 560, 565)):
         result.update(high=max(bars[n][2] for n in (555, 560, 565)),
                       low=min(bars[n][3] for n in (555, 560, 565)))
-    if now.weekday() >= 5 or not 555 <= m < 720:
+    if now.weekday() >= 5 or not 555 <= m < SIGNAL_CUTOFF:
         return result
     if missing:
         return dict(result, reason="Waiting for missing or delayed completed candles")

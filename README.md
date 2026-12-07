@@ -83,7 +83,7 @@ The backtest skips entries that gap through their stop or target, enters at the 
 
 ## Market-hours ORB monitor
 
-The NIFTY monitor refreshes roughly every 20 seconds while the research page is open. It displays the latest completed 5-minute candle, its age, missing candles, and the current 09:15–09:30 IST opening-range setup. The latest candle must close through a boundary to confirm a setup. A close back through that boundary invalidates the breakout premise. Missing candles block confirmation. Outside the research window the panel shows No trade.
+The NIFTY monitor refreshes roughly every 20 seconds while the research page is open. It displays the latest completed 5-minute candle, its age, missing candles, and the current 09:15–09:30 IST opening-range setup. The latest candle must close through a boundary to confirm a setup. A close back through that boundary invalidates the breakout premise. Missing candles block confirmation. The live monitoring window ends at 13:30 IST. Outside the research window the panel shows No trade.
 
 First observation of each day's 09:25–09:30 IST candle is saved in a local SQLite file. Start the page before 09:30 IST, then compare first arrival and displayed range with a broker reference. First observation includes polling and network delay. A tab opened late will record a late observation. The dashboard uses Yahoo public data and market-hours timeliness requires measurement.
 

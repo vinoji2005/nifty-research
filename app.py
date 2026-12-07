@@ -61,6 +61,24 @@ class Handler(BaseHTTPRequestHandler):
             page = PAGE if url.path == "/" else PAGE.with_name("market.html")
             self.reply(200, page.read_bytes(), "text/html; charset=utf-8")
             return
+        if url.path == "/market-tape.js":
+            self.reply(200, PAGE.with_name("market-tape.js").read_bytes(), "text/javascript; charset=utf-8")
+            return
+        if url.path == "/api/market-tape":
+            try:
+                with urlopen("http://127.0.0.1:8810/api/sm/live", timeout=5) as response:
+                    feed = json.loads(response.read(4_000_001))
+                if not feed["time"] or not feed["stocks"]:
+                    raise ValueError("Market Lab is still loading")
+                fields = ("sym", "name", "from_open", "ltp", "path")
+                stocks = [{key: row[key] for key in fields} for row in feed["stocks"]]
+                indices = {name: {key: row[key] for key in ("ltp", "from_open", "path", "delay")}
+                           for name, row in feed["indices"].items()}
+                self.result(200, dict(time=feed["time"], market=feed["market"], stocks=stocks,
+                                      indices=indices, sectors=feed["sectors"][:3] + feed["sectors"][-3:]))
+            except (OSError, ValueError, KeyError, TypeError):
+                self.result(502, {"error": "Market Lab feed unavailable on port 8810."})
+            return
         if url.path == "/api/nifty-quote":
             sources = overview.collect({"NSE": overview.nifty_quote,
                                         "Yahoo Finance": lambda: global_context.quote_snapshot("^NSEI")})

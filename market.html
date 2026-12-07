@@ -26,6 +26,33 @@ button.symbol{min-height:0;background:none;border:0;color:var(--mint);padding:3p
 </div>
 <aside class="notice" aria-label="Educational use warning"><strong>Educational software · not investment advice.</strong> Everything on this page is computed on your own computer from public data. Patterns and backtests are not recommendations. You are responsible for your own trades.</aside>
 
+<section class="lower" id="live-tape" aria-labelledby="tape-heading">
+<h2 id="tape-heading">How the market has moved today</h2>
+<p id="tape-status" role="status">Connecting to Market Lab…</p>
+<p id="tape-breadth" class="tape-summary"></p>
+<div id="tape-indices" class="orb-sides"></div>
+<div class="tape-layout">
+  <div>
+    <div class="tape-view">
+      <h3>Change since 9:15 am IST</h3>
+      <button id="tape-all" type="button" aria-pressed="false" hidden>Show all F&amp;O stock lines</button>
+    </div>
+    <p id="tape-guide">Above 0% means the price is higher than at the open. Below 0% means it is lower.</p>
+    <canvas id="tape-canvas" aria-label="Change since market open over time" aria-describedby="tape-guide" hidden></canvas>
+    <p id="tape-sectors"></p>
+  </div>
+  <div>
+    <h3>Biggest gains since open</h3>
+    <p>Select a stock to add its line to the chart.</p>
+    <div id="tape-leaders" class="bar-list"></div>
+    <h3>Biggest losses since open</h3>
+    <div id="tape-laggards" class="bar-list"></div>
+    <p id="tape-focus" aria-live="polite"></p>
+    <button id="tape-inspect" type="button" hidden>Open stock chart</button>
+  </div>
+</div>
+</section>
+
 <div class="market-visuals lower">
 <section class="breadth-panel">
 <h2>F&amp;O breadth</h2>
@@ -315,4 +342,5 @@ el('refresh').onclick=refresh;
 addEventListener('resize',draw);
 refresh();
 </script>
+<script src="/market-tape.js" defer></script>
 </html>
