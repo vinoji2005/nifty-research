@@ -62,7 +62,25 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, page.read_bytes(), "text/html; charset=utf-8")
             return
         if url.path == "/api/nifty-quote":
-            self.result(200, overview.collect({"quote": overview.nifty_quote}))
+            sources = overview.collect({"NSE": overview.nifty_quote,
+                                        "Yahoo Finance": lambda: global_context.quote_snapshot("^NSEI")})
+            quotes = []
+            for source, response in sources.items():
+                row = response.get("data")
+                if not row or row["last"] is None or not row["asOf"]:
+                    continue
+                stamp = row["asOf"]
+                if source == "NSE":
+                    try:
+                        stamp = datetime.strptime(stamp, "%d-%b-%Y %H:%M:%S").replace(tzinfo=IST).timestamp()
+                    except ValueError:
+                        try:
+                            stamp = datetime.strptime(stamp, "%d-%b-%Y %H:%M").replace(tzinfo=IST).timestamp()
+                        except ValueError:
+                            continue
+                if stamp <= datetime.now(IST).timestamp() + 60:
+                    quotes.append(dict(row, asOf=stamp, source=source))
+            self.result(200, {"quote": max(quotes, key=lambda q: q["asOf"], default=None)})
             return
         if url.path == "/api/live-orb":
             try:

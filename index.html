@@ -117,20 +117,34 @@ function metrics() {
       ...['net','expectancy','drawdown'].map(k=>format(a[k]))];
   }));
 }
+let lastSpotQuote;
 async function refreshQuote() {
   const field=el('spotQuote');
   try {
     const response=await fetch('/api/nifty-quote');
     if(!response.ok) throw Error('NSE unavailable');
-    const quote=(await response.json()).quote?.data;
-    if(quote?.last==null || !quote.asOf) throw Error('NSE quote missing');
-    const change=quote.change==null?'':' · '+(quote.change>0?'+':'')+format(quote.change)+'%';
-    field.textContent='NIFTY 50 spot '+format(quote.last)+change+' · NSE snapshot '+quote.asOf+' IST';
+    const quote=(await response.json()).quote;
+    if(quote?.last==null || !quote.asOf) throw Error('Spot quote missing');
+    if(!lastSpotQuote||quote.asOf>=lastSpotQuote.asOf) lastSpotQuote=quote;
+    renderQuote(field,false);
   } catch {
-    field.textContent='NSE spot snapshot unavailable';
+    renderQuote(field,true);
   } finally {
     setTimeout(refreshQuote,20000);
   }
+}
+function renderQuote(field,failed) {
+  const quote=lastSpotQuote;
+  if(!quote) {
+    field.textContent='NIFTY spot snapshot unavailable from NSE and Yahoo Finance';
+    return;
+  }
+  const change=quote.change==null?'':' · '+(quote.change>0?'+':'')+format(quote.change)+'%';
+  const stamp=new Date(quote.asOf*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+  const age=Math.max(0,Math.floor(Date.now()/1000-quote.asOf));
+  field.textContent='NIFTY 50 spot '+format(quote.last)+change+' · '+quote.source+' · '+stamp+' IST'
+    +(failed?' · Last known quote (refresh failed)':age>90?' · Delayed or previous session':'');
+
 }
 async function refreshOrb(){
   try {
