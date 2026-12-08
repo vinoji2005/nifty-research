@@ -267,6 +267,7 @@ cfg.onsubmit=async event=>{
   el('status').textContent='Loading candles and simulating completed sessions…';
   try {
     const payload=Object.fromEntries(new FormData(cfg));
+    payload.source='yahoo';
     for(const key of ['target','stop']) payload[key]=cfg.elements[key].value;
     const quotes=el('optionCsv').files[0];
     if(quotes){
