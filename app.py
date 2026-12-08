@@ -14,7 +14,7 @@ import overview
 import live_orb
 import option_backtest
 
-from research import analyze, demo, parse_csv, IST
+from research import analyze, parse_csv, IST
 
 PAGE = Path(__file__).with_name("index.html")
 MAX_REQUEST = 20_000_000
@@ -145,11 +145,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Invalid interval, opening range, or holdout.")
             if not all(math.isfinite(n) for n in (target, stop, cost)) or min(target, stop) <= 0 or cost < 0:
                 raise ValueError("Use positive target and stop values and a nonnegative cost.")
-            source = data["source"]
+            if data.get("source", "yahoo") != "yahoo":
+                raise ValueError("Underlying research uses Yahoo Finance candles.")
             symbol = data.get("symbol", "NIFTY").strip().upper() or "NIFTY"
             fno_only = symbol != "NIFTY"
             if fno_only:
-                if not overview.SYMBOL.fullmatch(symbol) or source != "yahoo":
+                if not overview.SYMBOL.fullmatch(symbol):
                     raise ValueError("F&O stock research requires an NSE symbol and Yahoo history.")
                 try:
                     eligible = overview.is_fno_equity(symbol)
@@ -158,27 +159,18 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if not eligible:
                     raise ValueError("This symbol is outside the current NSE F&O equity universe.")
-            if source == "demo":
-                groups = demo(interval)
-            elif source == "csv":
-                groups = parse_csv(data["csv"], interval)
-            elif source == "yahoo":
-                try:
-                    content = yahoo_csv(interval, symbol)
-                except (OSError, ValueError, KeyError, TypeError, IndexError):
-                    self.result(502, {"error": "Yahoo did not return candles. Upload a CSV or use the synthetic demo."})
-                    return
-                groups = parse_csv(content, interval)
-            else:
-                raise ValueError("Unknown data source.")
+            try:
+                content = yahoo_csv(interval, symbol)
+            except (OSError, ValueError, KeyError, TypeError, IndexError):
+                self.result(502, {"error": "Yahoo Finance did not return underlying candles. Try again later."})
+                return
+            groups = parse_csv(content, interval)
             report = analyze(groups, interval, opening, target, stop, cost, holdout, fno_only)
             if data.get("optionsCsv"):
-                if source == "demo":
-                    raise ValueError("Use historical underlying data with actual option quotes.")
                 report["options"] = option_backtest.backtest(
                     report, data["optionsCsv"], interval, int(data["quantity"]), float(data["fee"]), float(data["slippage"])
                 )
-            self.result(200, dict(report, source=source, symbol=symbol))
+            self.result(200, dict(report, source="yahoo", symbol=symbol))
         except (ValueError, KeyError, TypeError, OverflowError) as exc:
             self.result(400, {"error": str(exc)})
 

@@ -16,16 +16,8 @@ Open http://127.0.0.1:8811 and keep Terminal running. Stop with Ctrl+C. The firs
 
 ## Data
 
-- **Synthetic demo** creates 60 reproducible simulated sessions. Use it to learn the UI.
-- **Historical CSV** expects candle-open timestamps with an explicit timezone, at 1- or 5-minute intervals. For example:
-
-```csv
-timestamp,open,high,low,close,volume
-2025-01-06T09:15:00+05:30,23500,23512,23492,23504,0
-```
-
-  Every bar from 09:15 to noon is required for a usable session. A complete 09:15–15:30 prior session is required for the prior high/low strategy. Supply the original timestamp and OHLC values. Use zero or blank when volume is unavailable. VWAP confirmation needs genuine volume from the instrument supplied.
-- **Yahoo Finance** requests recent NIFTY 50 spot candles on demand. Availability and freshness depend on the provider. The report filters out unfinished candles and skips incomplete morning sessions. Longer research windows should use CSV. Incomplete current mornings are excluded, so this is a replay and research feed.
+- **Live spot monitor:** The browser requests the newest timestamped NIFTY 50 quote from NSE or Yahoo Finance. The ORB calculation separately uses completed Yahoo Finance five-minute candles. The page checks both on open, then about every 20 seconds after each refresh completes. **Refresh quotes and candles** runs another check on demand.
+- **Run research:** Fetches recent Yahoo Finance underlying candles for the selected symbol and skips unfinished morning sessions. Historical option bid/ask CSV remains available for contract replay.
 
 ## Strategy rules
 

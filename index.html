@@ -23,6 +23,7 @@
 <h2 id="nifty-signal">NIFTY CE / PE signal</h2>
 <p>Opening range 09:15–09:30 IST · Signals checked until 13:30 IST using completed 5-minute Yahoo Finance candles</p>
 <p id="spotQuote" role="status">Checking NIFTY spot…</p>
+<button id="refreshLive" type="button">Refresh quotes and candles</button>
 <p id="liveStatus" role="status">Checking the feed…</p>
 <div class="orb-sides">
   <div class="orb-side" id="ceCard">
@@ -44,8 +45,6 @@
 <p>Replay completed sessions below. See the <a href="/market#live-tape">live F&amp;O chart in Market Overview</a> for the current session.</p>
 <form id="settings">
 <label>Instrument<input name="symbol" maxlength="30" value="NIFTY" placeholder="NIFTY or F&O stock"></label>
-<label>Data source<select name="source"><option value="demo">Synthetic demo</option><option value="csv">Historical CSV</option><option value="yahoo">Yahoo Finance • NIFTY 50</option></select></label>
-<label id="csvLabel" hidden>CSV file<input id="csv" type="file" accept=".csv,text/csv"></label>
 <label>Candles<select name="interval"><option>5</option><option>1</option></select></label>
 <label>Opening range (min)<select name="opening"><option selected>15</option><option>5</option><option>30</option></select></label>
 <label>Target (pts)<input name="target" type="number" min=".01" step=".01" value="20" required></label>
@@ -143,8 +142,6 @@ async function refreshQuote() {
     renderQuote(field,false);
   } catch {
     renderQuote(field,true);
-  } finally {
-    setTimeout(refreshQuote,20000);
   }
 }
 function renderQuote(field,failed) {
@@ -196,8 +193,22 @@ async function refreshOrb(){
     renderOrbSides(['No active signal', 'Unavailable', 'Unavailable'], null, null);
     el('liveStatus').textContent='No active signal · Feed unavailable';
     el('liveDetails').textContent='';
-  } finally {setTimeout(refreshOrb,20000);}
+  }
 }
+let liveTimer;
+async function refreshLive() {
+  const button=el('refreshLive');
+  if(button.disabled) return;
+  clearTimeout(liveTimer);
+  button.disabled=true;
+  try {
+    await Promise.allSettled([refreshQuote(),refreshOrb()]);
+  } finally {
+    button.disabled=false;
+    liveTimer=setTimeout(refreshLive,20000);
+  }
+}
+el('refreshLive').onclick=refreshLive;
 function draw() {
   if (!data) return;
   const day=el('day').value;
@@ -246,12 +257,9 @@ function sessionChanged() {
 function instrumentChanged(){
   const symbol=cfg.elements.symbol.value.trim().toUpperCase();
   const equity=Boolean(symbol&&symbol!=='NIFTY');
-  if(equity) cfg.elements.source.value='yahoo';
-  for(const key of ['source','target','stop']) cfg.elements[key].disabled=equity;
+  for(const key of ['target','stop']) cfg.elements[key].disabled=equity;
   el('fnoRules').hidden=!equity;
-  el('csvLabel').hidden=cfg.elements.source.value!=='csv';
 }
-cfg.elements.source.onchange=instrumentChanged;
 cfg.elements.symbol.oninput=instrumentChanged;
 cfg.onsubmit=async event=>{
   event.preventDefault();
@@ -259,15 +267,10 @@ cfg.onsubmit=async event=>{
   el('status').textContent='Loading candles and simulating completed sessions…';
   try {
     const payload=Object.fromEntries(new FormData(cfg));
-    for(const key of ['source','target','stop']) payload[key]=cfg.elements[key].value;
-    if(payload.source==='csv'){
-      const f=el('csv').files[0];
-      if(!f || f.size>19000000) throw Error('Select a CSV under 19 MB.');
-      payload.csv=await f.text();
-    }
+    for(const key of ['target','stop']) payload[key]=cfg.elements[key].value;
     const quotes=el('optionCsv').files[0];
     if(quotes){
-      if(quotes.size+(el('csv').files[0]?.size||0)>18000000) throw Error('Select CSV files totaling under 18 MB.');
+      if(quotes.size>18000000) throw Error('Select an option quote CSV under 18 MB.');
       payload.optionsCsv=await quotes.text();
     }
     const response=await fetch('/research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -278,7 +281,7 @@ cfg.onsubmit=async event=>{
     options(el('day'),dates.map(d=>[d,d]));
     options(el('strategy'),Object.entries(result.strategies).map(([k,s])=>[k,s.name]));
     el('replay').hidden=el('results').hidden=false;
-    el('status').textContent=({demo:'Synthetic demo — simulated prices',csv:'Imported CSV',yahoo:'Yahoo Finance — recent '+result.symbol+' underlying candles'})[payload.source]
+    el('status').textContent='Yahoo Finance — recent '+result.symbol+' underlying candles'
       +' · Latest usable session '+dates[0]+' · '+result.skipped+' incomplete sessions skipped';
     el('split').textContent=result.trainDays+' development sessions · '+result.testDays+' holdout sessions from '+result.firstTest
       +' · Underlying points after modeled costs';
@@ -321,6 +324,7 @@ el('export').onclick=()=>{
 const selected=new URLSearchParams(location.search).get('symbol');
 if(selected) cfg.elements.symbol.value=selected;
 instrumentChanged();
-renderJournal();cfg.requestSubmit();refreshOrb();refreshQuote();
+renderJournal();refreshLive();
+if(selected) cfg.requestSubmit();
 </script>
 </html>
